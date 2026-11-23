@@ -459,19 +459,22 @@ Item {
 
   // A notification from notify-card: a card by its app's window, when that
   // window is on another desk. A second one on the same window starts the
-  // card again.
-  function applyNotify(id, app, icon, desktop, sender, notif) {
-    var carded = noteNotify(id, app, icon, desktop, sender)
-    // The daemon keeps a carded notification off its ticker.
-    if (notif) Quickshell.execDetached(["omarchy-shell", "notifications", "carded", String(notif), carded ? "1" : "0"])
+  // card again. When the window is on the desk in view, nothing shows at all.
+  function applyNotify(id, app, icon, desktop, sender, notif, origin) {
+    var where = noteNotify(id, app, icon, desktop, sender, origin)
+    // The daemon keeps a carded notification off its ticker ("1"), and one
+    // whose window is in view ("here") off it too.
+    if (notif) Quickshell.execDetached(["omarchy-shell", "notifications", "carded", String(notif),
+      where === "card" ? "1" : where === "here" ? "here" : "0"])
   }
 
-  function noteNotify(id, app, icon, desktop, sender) {
+  // "card", "here" (its window is on the desk in view) or "" (no window).
+  function noteNotify(id, app, icon, desktop, sender, origin) {
     var windows = allWindows.map(function(w) { return { address: w.address, appId: w.appId, title: root.titleOf(w.address) } })
-    var address = Model.notifyWindow(windows, app, icon, desktop, cfg.notifyWindows)
-    if (!address) return false
+    var address = Model.notifyWindow(windows, app, icon, desktop, cfg.notifyWindows, origin)
+    if (!address) return ""
     var win = allWindows.filter(function(w) { return w.address === address })[0]
-    if (win && (win.workspace === currentWorkspace || win.address === focusedAddress)) return false
+    if (win && (win.workspace === currentWorkspace || win.address === focusedAddress)) return "here"
     if (messages[address]) {
       dropMessage(address)
       syncTags()
@@ -480,7 +483,7 @@ Item {
     for (var k in messages) next[k] = messages[k]
     next[address] = { id: String(id), sender: String(sender || app || "") }
     messages = next
-    return true
+    return "card"
   }
 
   function dropMessage(address) {
@@ -2355,7 +2358,7 @@ Item {
     function summary(session: string, text: string): void { root.applySummary(session, text) }
     function summarizing(session: string): void { root.applySummarizing(session) }
     function ask(session: string, text: string): void { root.applyAsk(session, text) }
-    function notify(id: string, app: string, icon: string, desktop: string, sender: string, notif: string): void { root.applyNotify(id, app, icon, desktop, sender, notif) }
+    function notify(id: string, app: string, icon: string, desktop: string, sender: string, notif: string, origin: string): void { root.applyNotify(id, app, icon, desktop, sender, notif, origin) }
     function peek(on: string): void { root.peeking = on === "on" }
     function card(zone: string): void { root.hoveredZone = zone === "none" ? "" : zone }
     function state(): string { return JSON.stringify({ layout: root.layout, states: root.states }) }

@@ -213,10 +213,11 @@ function windowStates(markers, urgent, messages) {
 
 // The window a notification comes from: an `notifyWindows` rule first
 // ({ "<app, icon or desktop entry pattern>": "<window class pattern>" }),
-// else the window whose class or title holds most of the words of the
+// then, for a browser's notification, the window whose class holds its site
+// (`origin`, chat.google.com: Brave's app window for that site), else the window whose class or title holds most of the words of the
 // app's name, icon and desktop entry. "" when no window matches.
 var NOTIFY_STOPWORDS = { com: 1, org: 1, www: 1, desktop: 1, google: 1, brave: 1, default: 1, app: 1, application: 1, dialog: 1, information: 1 }
-function notifyWindow(windows, app, icon, desktop, rules) {
+function notifyWindow(windows, app, icon, desktop, rules, origin) {
   var id = [app, icon, desktop].map(function(v) { return String(v || "") }).join(" ")
   for (var pattern in rules || {}) {
     try {
@@ -224,6 +225,11 @@ function notifyWindow(windows, app, icon, desktop, rules) {
       var cls = new RegExp(rules[pattern], "i")
       for (var r = 0; r < windows.length; r++) if (cls.test(windows[r].appId)) return windows[r].address
     } catch (e) {}
+  }
+  var site = String(origin || "").toLowerCase()
+  if (site) {
+    for (var o = 0; o < windows.length; o++)
+      if (String(windows[o].appId || "").toLowerCase().indexOf(site) !== -1) return windows[o].address
   }
   var words = id.toLowerCase().split(/[^a-z0-9]+/).filter(function(w) { return w.length >= 4 && !NOTIFY_STOPWORDS[w] })
   if (!words.length) return ""

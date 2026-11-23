@@ -3,6 +3,10 @@
 
 Usage: notify-card <app> <icon> <desktop-entry> <summary> [<notification id>] < body
 
+A browser's notification starts its body with the site it comes from
+(chat.google.com): that site is passed on, so the bar picks the site's own app
+window rather than any browser window.
+
 Called by the notification daemon (austraz.notifications) for every
 notification it shows. The day bar finds the app's window and, if it is on
 another desk, shows a card there: the summary (the sender, for a message) as
@@ -37,6 +41,11 @@ def main():
     notif = sys.argv[5] if len(sys.argv) > 5 else ""
     body = plain(sys.stdin.read())
     summary = plain(summary)
+    origin = ""
+    lines = body.split("\n", 1)
+    if re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", lines[0].strip().lower()):
+        origin = lines[0].strip().lower()
+        body = lines[1].strip() if len(lines) > 1 else ""
     if not summary and not body:
         if notif:
             subprocess.run(["omarchy-shell", "notifications", "carded", notif, "0"],
@@ -45,7 +54,7 @@ def main():
     # One id per notification: the card's summary is keyed by it.
     msg_id = "notif-%d" % time.time_ns()
     subprocess.run(
-        ["omarchy-shell", "austraz.daybar", "notify", msg_id, app, icon, desktop, summary, notif],
+        ["omarchy-shell", "austraz.daybar", "notify", msg_id, app, icon, desktop, summary, notif, origin],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
     )
     if not body:
