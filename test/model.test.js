@@ -288,6 +288,18 @@ test("compactionPlan: closes the gaps", () => {
   assert.deepEqual(plan, [{ from: 4, to: 2 }])
 })
 
+test("compactionPlan: each block of ten keeps its own numbers", () => {
+  const plan = Model.compactionPlan([{ id: 1, name: "1", windows: 1 }, { id: 3, name: "3", windows: 1 },
+    { id: 12, name: "12", windows: 1 }])
+  assert.deepEqual(plan, [{ from: 3, to: 2 }, { from: 12, to: 11 }])
+})
+
+test("compactionPlan: brings back desks stranded on a temporary id", () => {
+  const plan = Model.compactionPlan([{ id: 1, name: "1", windows: 1 }, { id: 3, name: "3", windows: 1 },
+    { id: 10001, name: "10001", windows: 2 }, { id: 10002, name: "10002", windows: 1 }])
+  assert.deepEqual(plan, [{ from: 10001, to: 2 }, { from: 10002, to: 3 }, { from: 3, to: 4 }])
+})
+
 test("parseBatterySysfs reads the cycles and the health", () => {
   assert.deepStrictEqual(Model.parseBatterySysfs("156\n3200000\n3572000\n"), { cycles: "156", health: 90 })
 })

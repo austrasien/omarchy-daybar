@@ -1339,6 +1339,14 @@ Item {
 
   // Renumbers the desks 1..n (only with "autoCompact": true). Two passes
   // through temporary ids so no change hits a used id.
+  // Set by the "compact" IPC call (Super+Shift+Backspace): renumbers once
+  // even without autoCompact. The daybar is the only compactor, so two
+  // renumberings never race on the same temporary ids.
+  property bool compactForced: false
+  function compactNow() {
+    compactForced = true
+    if (!compactQuery.running) compactQuery.running = true
+  }
   Timer {
     id: compactDebounce
     interval: 400
@@ -1350,8 +1358,10 @@ Item {
     stdout: StdioCollector {
       onStreamFinished: {
         var list = []
+        var forced = root.compactForced
+        root.compactForced = false
         try { list = JSON.parse(String(text || "[]")) } catch (e) { return }
-        if (!root.cfg.autoCompact) return
+        if (!root.cfg.autoCompact && !forced) return
         var plan = Model.compactionPlan(list)
         if (!plan.length) return
         var i
@@ -2352,6 +2362,7 @@ Item {
     function toggle(): void { root.saveConfig({ visible: !root.cfg.visible }) }
     function focusAlert(): string { return root.focusAlert() ? "ok" : "none" }
     function alerts(): string { return JSON.stringify({ leds: root.ledMode, desk: root.alertDesk(), agents: root.agents }) }
+    function compact(): void { root.compactNow() }
     function showNumbers(): void { root.numbersShown = true }
     function hideNumbers(): void { root.numbersShown = false }
     function agent(session: string, state: string, pids: string): void { root.applyAgent(session, state, pids) }

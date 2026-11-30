@@ -406,24 +406,37 @@ function deskDarkness(idle) {
 // persistent ones (a projector desk) keep their id and are skipped as
 // targets, empty ones that still exist go after the occupied ones.
 // `workspaces`: hyprctl workspaces -j. Returns [{ from, to }].
+// Per block of ten (Omarchy gives each monitor its own: laptop 1-10, next
+// monitor 11-20, ...): each block is renumbered from its own first id, so a
+// projector's 11 never turns into the laptop's 2.
+function compactHome(id) { return id > 10000 ? id - 10000 : id }
 function compactionPlan(workspaces) {
-  var fixed = {}, occupied = [], empty = []
+  var blocks = {}
   for (var i = 0; i < workspaces.length; i++) {
     var ws = workspaces[i]
     if (!(ws.id > 0) || String(ws.name || "").indexOf("special") === 0) continue
-    if (ws.ispersistent) fixed[ws.id] = true
-    else if (ws.windows > 0) occupied.push(ws.id)
-    else empty.push(ws.id)
+    // Above 10000: a temporary id left by an interrupted renumbering (two
+    // compactions racing). It goes back to the block of its original id.
+    var b = Math.floor((compactHome(ws.id) - 1) / 10)
+    if (!blocks[b]) blocks[b] = { fixed: {}, occupied: [], empty: [] }
+    if (ws.ispersistent) blocks[b].fixed[ws.id] = true
+    else if (ws.windows > 0) blocks[b].occupied.push(ws.id)
+    else blocks[b].empty.push(ws.id)
   }
-  var num = function(a, b) { return a - b }
-  occupied.sort(num)
-  empty.sort(num)
-  var order = occupied.concat(empty)
-  var plan = [], next = 1
-  for (var k = 0; k < order.length; k++) {
-    while (fixed[next]) next++
-    if (order[k] !== next) plan.push({ from: order[k], to: next })
-    next++
+  var num = function(a, b) { return compactHome(a) - compactHome(b) || a - b }
+  var plan = []
+  var keys = Object.keys(blocks).map(Number).sort(num)
+  for (var j = 0; j < keys.length; j++) {
+    var blk = blocks[keys[j]]
+    blk.occupied.sort(num)
+    blk.empty.sort(num)
+    var order = blk.occupied.concat(blk.empty)
+    var next = keys[j] * 10 + 1
+    for (var k = 0; k < order.length; k++) {
+      while (blk.fixed[next]) next++
+      if (order[k] !== next) plan.push({ from: order[k], to: next })
+      next++
+    }
   }
   return plan
 }
