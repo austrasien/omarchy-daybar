@@ -136,7 +136,7 @@ function pruneDeadAgents(agents, alivePids) {
   return pruned ? out : agents
 }
 
-// The desks from top to bottom: the scratchpad (negative id, it reads "0")
+// The desks from top to bottom: the scratchpad (negative id, it reads "S")
 // first, then the numbered desks in order.
 function deskOrder(a, b) {
   return (b.id < 0) - (a.id < 0) || a.id - b.id
@@ -188,7 +188,7 @@ function deskLayout(desks, height, options) {
     }
     var cuts = split(part.height, cells.length, cellGap)
     cells.forEach(function(cell, c) { cell.y = cuts[c].y; cell.height = cuts[c].height })
-    return { id: desk.id, label: desk.id < 0 ? "0" : String(desk.id), current: !!desk.current,
+    return { id: desk.id, label: desk.id < 0 ? "S" : String(desk.id), current: !!desk.current,
       count: windows.length, y: part.y, height: part.height, cells: cells }
   })
 }

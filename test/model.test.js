@@ -75,9 +75,9 @@ test("deskLayout: too many windows end in a +n cell", () => {
   assert.deepEqual(more.hidden, ["w2", "w3", "w4", "w5"])
 })
 
-test("deskLayout: an empty current desk has no cell, the scratchpad reads 0", () => {
+test("deskLayout: an empty current desk has no cell, the scratchpad reads S", () => {
   const layout = Model.deskLayout([{ id: -98, windows: [win("a")] }, { id: 2, current: true, windows: [] }], 200, {})
-  assert.equal(layout[0].label, "0")
+  assert.equal(layout[0].label, "S")
   assert.equal(layout[1].current, true)
   assert.deepEqual(layout[1].cells, [])
 })

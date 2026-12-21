@@ -1803,7 +1803,7 @@ Item {
             z: 4
             visible: opacity > 0 && text !== "" && !desk.carded && desk.height > implicitWidth + 8
             opacity: 1 - root.openness
-            text: desk.deskId > 0 ? root.roman(desk.deskId) : ""
+            text: desk.deskId > 0 ? root.roman(desk.deskId) : desk.deskId < 0 ? "S" : ""
             textFormat: Text.PlainText
             x: root.stripWidth - root.railWidth / 2 - width / 2
             anchors.verticalCenter: parent.verticalCenter
