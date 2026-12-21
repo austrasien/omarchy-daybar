@@ -526,6 +526,14 @@ Item {
 
   function ipcWindow(tl) {
     var ipc = tl.lastIpcObject || {}
+    // Since Hyprland 0.57 a special workspace has no numeric id any more
+    // (only address/name "special:…"): give it a negative one, -1 for the
+    // scratchpad, or Number(undefined) makes NaN and its windows vanish.
+    var wsName = ipc.workspace ? String(ipc.workspace.name || "") : ""
+    var special = wsName.indexOf("special:") === 0
+    var wsId = ipc.workspace ? Number(ipc.workspace.id) : (tl.workspace ? tl.workspace.id : 0)
+    if (special) wsId = wsName === "special:scratchpad" ? -1 : -2
+    else if (isNaN(wsId)) wsId = 0
     return {
       address: normalizeAddress(tl.address),
       appId: tl.wayland && tl.wayland.appId ? tl.wayland.appId : String(ipc["class"] || ""),
@@ -533,8 +541,8 @@ Item {
       contentType: String(ipc.contentType || ""),
       at: ipc.at && ipc.at.length === 2 ? ipc.at : null,
       pid: Number(ipc.pid) || 0,
-      workspace: ipc.workspace ? Number(ipc.workspace.id) : (tl.workspace ? tl.workspace.id : 0),
-      scratchpad: !!(ipc.workspace && ipc.workspace.name === "special:scratchpad")
+      workspace: wsId,
+      scratchpad: wsName === "special:scratchpad"
     }
   }
 
@@ -552,7 +560,7 @@ Item {
       var ipc = values[i].lastIpcObject || {}
       if (ipc.mapped === false) continue
       var w = ipcWindow(values[i])
-      if (spaces.length && w.workspace !== 0 && !live[w.workspace]) continue
+      if (spaces.length && w.workspace > 0 && !live[w.workspace]) continue
       out.push(w)
     }
     return out
