@@ -355,6 +355,31 @@ test("formatWatts keeps one decimal only under 10 W", () => {
   assert.strictEqual(Model.formatWatts(-1), "0W")
 })
 
+test("tokenText shortens token counts", () => {
+  assert.strictEqual(Model.tokenText(7.1e9), "7.1B")
+  assert.strictEqual(Model.tokenText(216e6), "216M")
+  assert.strictEqual(Model.tokenText(12345), "12K")
+  assert.strictEqual(Model.tokenText(999), "999")
+  assert.strictEqual(Model.tokenText(null), "0")
+})
+
+test("isoDay pads the month and the day", () => {
+  assert.strictEqual(Model.isoDay(new Date(2026, 0, 5)), "2026-01-05")
+})
+
+test("historyBars has one bar a day, today last, missing days at zero", () => {
+  const bars = Model.historyBars([{ date: "2026-11-09", codex: 5, grok: 1 }, { date: "2026-11-07", codex: 2 }], 3, new Date(2026, 10, 9, 12).getTime())
+  assert.deepStrictEqual(bars, [
+    { date: "2026-11-07", codex: 2, grok: 0, tokens: 2, today: false },
+    { date: "2026-11-08", codex: 0, grok: 0, tokens: 0, today: false },
+    { date: "2026-11-09", codex: 5, grok: 1, tokens: 6, today: true }
+  ])
+})
+
+test("historyBars crosses a month", () => {
+  assert.deepStrictEqual(Model.historyBars([], 2, new Date(2026, 2, 1, 12).getTime()).map(b => b.date), ["2026-02-28", "2026-03-01"])
+})
+
 test("the bar leaves a wall faster than it reaches the next, and flattens there", () => {
   const leaving = Model.bounce(0.02).at - Model.bounce(0).at
   const arriving = Model.bounce(0.739).at - Model.bounce(0.719).at

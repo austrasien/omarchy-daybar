@@ -39,7 +39,8 @@ the time, this one the space.
 The rail gives 60 % of its height to the desks, 20 % to the battery above them
 and 20 % to weekly AI limits below them. Hovering one of them shows its card,
 opening as a target lock and closing the same way before the bar goes home: the
-battery's details, power chart and busiest apps, or the Grok and ChatGPT limits. A click opens the Power panel or My Agents.
+battery's details, power chart and busiest apps, or the Grok and ChatGPT limits with
+their last 90 days and tokens by day. A click opens the Power panel or My Agents.
 
 The power chart and that click need the austraz.power plugin, which writes
 `~/.local/state/omarchy/power/watt-history.json`; without it, the card has no
@@ -59,7 +60,8 @@ chart.
   Both use My Agents data: Grok's may come from another machine it syncs, and
   ChatGPT has a local Codex session fallback for stale or missing counters. Data
   older than 15 minutes fades independently. No network requests are made by the
-  rail.
+  rail. My Agents only keeps a week of tokens by day; the rail keeps them in
+  `~/.local/state/omarchy/daybar/ai-days.json`.
 
 ## Agents
 

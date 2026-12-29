@@ -379,7 +379,7 @@ Item {
   }
   Timer {
     interval: 60000; running: true; repeat: true; triggeredOnStart: true
-    onTriggered: { readCodexWeek.running = true; readGrokWeek.running = true }
+    onTriggered: { readCodexWeek.running = true; readGrokWeek.running = true; readAiDays.running = true }
   }
   // Grok, read here or synced from another machine by My Agents.
   property var grokWeek: ({ limits: [], at: 0, stale: true })
@@ -391,6 +391,18 @@ Item {
       waitForEnd: true
       onStreamFinished: {
         try { root.grokWeek = JSON.parse(text) } catch (e) {}
+      }
+    }
+  }
+  // Tokens by day, both together, for the card.
+  property var aiDays: []
+  Process {
+    id: readAiDays
+    command: ["python3", root.binPath("ai-days.py")]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try { root.aiDays = JSON.parse(text) } catch (e) {}
       }
     }
   }

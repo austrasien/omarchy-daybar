@@ -791,6 +791,38 @@ function formatWatts(n) {
   return String(rounded) + "W"
 }
 
+// Short token counts: 7.1B, 216M, 12K.
+function tokenText(n) {
+  var v = Number(n) || 0
+  if (v >= 1e9) return (Math.round(v / 1e8) / 10) + "B"
+  if (v >= 1e6) return Math.round(v / 1e6) + "M"
+  if (v >= 1e3) return Math.round(v / 1e3) + "K"
+  return String(Math.round(v))
+}
+
+function isoDay(date) {
+  var pad = function(v) { return v < 10 ? "0" + v : String(v) }
+  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate())
+}
+
+// One bar per day for the last `span` days, oldest first, today last; days
+// the history lacks count for nothing.
+function historyBars(days, span, nowMs) {
+  var byDate = {}
+  ;(days || []).forEach(function(d) { byDate[String(d.date)] = d })
+  var out = []
+  var today = new Date(nowMs)
+  for (var i = span - 1; i >= 0; i--) {
+    var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i)
+    var iso = isoDay(d)
+    var day = byDate[iso] || {}
+    var codex = Number(day.codex) || 0
+    var grok = Number(day.grok) || 0
+    out.push({ date: iso, codex: codex, grok: grok, tokens: codex + grok, today: i === 0 })
+  }
+  return out
+}
+
 // The battery's cycle count and health, from three lines of sysfs: cycle
 // count, full capacity, design capacity.
 function parseBatterySysfs(raw) {
@@ -822,6 +854,9 @@ if (typeof module !== "undefined") {
     usageGauges: usageGauges,
     gaugeHue: gaugeHue,
     isClaudeWindow: isClaudeWindow,
+    tokenText: tokenText,
+    isoDay: isoDay,
+    historyBars: historyBars,
     cleanTitle: cleanTitle,
     currentAddresses: currentAddresses,
     updateTags: updateTags,
