@@ -70,7 +70,7 @@ Item {
   // level with the bottom of their bottom one: the corners line up.
   readonly property real railInset: 0.8
   readonly property real railBottomInset: 0
-  // The rail, top to bottom: battery 20 %, desks 60 %, Claude's limits 20 %.
+  // The rail, top to bottom: battery 20 %, desks 60 %, weekly usage 20 %.
   readonly property int zoneHeight: Math.round(strip.height * 0.2)
   readonly property real deskTop: railInset + zoneHeight + deskGap
   readonly property int deskGap: 6
@@ -364,34 +364,37 @@ Item {
 
   // ---------------------------------------------------------- AI limits
   //
-  // Claude's two weekly limits, from what My Agents writes (usage/claude.json,
-  // its `limits` and their `forecast`); nothing is fetched here. Data older
-  // than 15 minutes fades the gauges and sends no alert.
-
-  property var usageLimits: []
-  property var usageHistory: []
-  property var usageRecent: []
-  property real usageUpdatedAt: 0
-  readonly property bool usageStale: usageUpdatedAt > 0 && nowSec - usageUpdatedAt > 900
-  readonly property var gauges: Model.usageGauges(usageLimits, nowSec)
-  FileView {
-    id: usageFile
-    path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/omarchy/agents/usage/claude.json"
-    watchChanges: true
-    printErrors: false
-    onFileChanged: reload()
-    onLoaded: {
-      try {
-        var d = JSON.parse(String(text() || "{}"))
-        root.usageLimits = Array.isArray(d.limits) ? d.limits : []
-        root.usageHistory = Array.isArray(d.historyDays) ? d.historyDays : []
-        root.usageRecent = Array.isArray(d.recentDays) ? d.recentDays : []
-        root.usageUpdatedAt = Model.isoEpoch(d.updatedAt)
-      } catch (e) {}
+  // Independent freshness for each half of the rail.
+  property var codexWeek: ({ limits: [], at: 0, stale: true })
+  readonly property bool codexStale: codexWeek.stale || nowSec - codexWeek.at > 900
+  Process {
+    id: readCodexWeek
+    command: ["python3", root.binPath("codex-week.py")]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try { root.codexWeek = JSON.parse(text) } catch (e) {}
+      }
     }
   }
-  // The file is replaced on every refresh, which can drop the watch.
-  Timer { interval: 60000; running: true; repeat: true; onTriggered: usageFile.reload() }
+  Timer {
+    interval: 60000; running: true; repeat: true; triggeredOnStart: true
+    onTriggered: { readCodexWeek.running = true; readGrokWeek.running = true }
+  }
+  // Grok, read here or synced from another machine by My Agents.
+  property var grokWeek: ({ limits: [], at: 0, stale: true })
+  readonly property bool grokStale: grokWeek.stale || nowSec - grokWeek.at > 900
+  Process {
+    id: readGrokWeek
+    command: ["python3", root.binPath("grok-week.py")]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try { root.grokWeek = JSON.parse(text) } catch (e) {}
+      }
+    }
+  }
+  readonly property var gauges: Model.usageGauges(codexWeek.limits, nowSec, grokWeek.limits)
 
   readonly property var weekDays: ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."]
   function clockText(sec) {
@@ -406,17 +409,6 @@ Item {
     if (g.risk === "full" && g.cap > 0) rows.push({ k: "FULL", v: clockText(g.cap) })
     return rows
   }
-  // The limits' reset, once when they share it.
-  readonly property string resetText: {
-    var seen = []
-    gauges.forEach(function(g) {
-      if (!g.known || !(g.reset > 0)) return
-      var text = clockText(g.reset)
-      if (seen.indexOf(text) === -1) seen.push(text)
-    })
-    return seen.join(" / ")
-  }
-
   // A gauge turning red blinks, once per window. Those already red when the
   // bar starts (a shell restart) stay quiet.
   property var gaugesTold: ({})
@@ -424,11 +416,11 @@ Item {
   property int gaugeBlinkIndex: -1
   property real gaugeBlinkLevel: 1
   onGaugesChanged: {
-    if (usageStale || !usageLimits.length) return
+    if (!codexWeek.limits.length && !grokWeek.limits.length) return
     var next = null
     for (var i = 0; i < gauges.length; i++) {
       var g = gauges[i]
-      if (!g.known || g.risk !== "full" || gaugesTold[g.window]) continue
+      if ((i ? grokStale : codexStale) || !g.known || g.risk !== "full" || gaugesTold[g.window]) continue
       if (!next) next = Object.assign({}, gaugesTold)
       next[g.window] = true
       if (gaugesPrimed && animate) { gaugeBlinkIndex = i; gaugeBlink.restart() }
@@ -2210,13 +2202,11 @@ Item {
         width: root.backingWidth
       }
 
-      // Claude's limits, at the bottom: the week below, filling from its
-      // bottom up, and Fable above it, filling from its top down.
+      // The two weekly gauges grow toward the middle tick.
       Item {
         id: aiZone
         readonly property real gaugeHeight: (height - root.deskGap) / 2
-        visible: root.usageLimits.length > 0
-        opacity: root.usageStale ? 0.4 : 1
+        visible: root.codexWeek.limits.length > 0 || root.grokWeek.limits.length > 0
         y: strip.height - root.railBottomInset - height
         width: root.stripWidth
         height: root.zoneHeight
@@ -2235,7 +2225,7 @@ Item {
             y: index === 0 ? aiZone.height - height : 0
             width: root.stripWidth
             height: aiZone.gaugeHeight
-            opacity: root.gaugeBlinkIndex === index ? root.gaugeBlinkLevel : 1
+            opacity: (fromTop ? root.grokStale : root.codexStale) ? 0.4 : (root.gaugeBlinkIndex === index ? root.gaugeBlinkLevel : 1)
 
             ZoneTrack {}
             // The forecast, pale, from the share used on.
@@ -2261,28 +2251,30 @@ Item {
               x: root.stripWidth - root.cellWidth
               y: Math.max(0, Math.min(gauge.height - height,
                 (gauge.fromTop ? gauge.height * (gauge.g.elapsed || 0) : gauge.height - gauge.height * (gauge.g.elapsed || 0)) - height / 2))
-              width: root.cellWidth
+              // Keep the fill visible when a new week starts near zero.
+              readonly property real edge: gauge.fromTop ? gauge.used : gauge.height - gauge.used
+              width: root.cellWidth * (Math.abs(y + height / 2 - edge) <= height ? 0.45 : 1)
               ink: Color.foreground
             }
             ZoneClick { zone: "ai"; command: ["omarchy-shell", "omarchy.agents", "toggle"] }
           }
         }
-        // One card for both limits: Fable on the left, the week on the right.
+        // One card with independent reset times.
         Loader {
           parent: cardLayer
           active: root.cardZone === "ai"
           sourceComponent: ZoneTag {
             readonly property bool anyFull: root.gauges.some(function(g) { return g.known && g.risk === "full" })
             zone: "ai"
-            hasContent: root.usageLimits.length > 0
+            hasContent: aiZone.visible
             reticle: false
-            head: "CLAUDE"
-            status: anyFull ? "OVER LIMIT" : "ON TRACK"
+            head: "WEEKLY"
+            status: anyFull ? "OVER LIMIT" : (root.codexStale || root.grokStale ? "STALE" : "ON TRACK")
             statusInk: anyFull ? Qt.hsla(0, 0.75, 0.5, 1) : root.hud
             zoneY: aiZone.y
             zoneHeight: aiZone.height
 
-            ClaudeCard { bar: root }
+            LimitsCard { bar: root }
           }
         }
 

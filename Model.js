@@ -603,21 +603,14 @@ function isoEpoch(iso) {
   return isNaN(t) ? 0 : t / 1000
 }
 
-// Claude's two weekly limits, as usage/claude.json has them: the week first
-// (the bottom gauge), then the week's Fable share. used and forecast are
-// shares of the limit, elapsed how much of the window has gone by (-1 when
-// unknown), risk "full" when the limit would be hit before the reset.
-var GAUGE_SPECS = [
-  { key: "weekly", label: "7j", span: 7 * 86400, match: /^weekly/i },
-  { key: "fable", label: "F", span: 7 * 86400, match: /fable/i }
-]
-
-function usageGauges(limits, nowSec) {
-  return GAUGE_SPECS.map(function(spec) {
+// Bottom up for ChatGPT, top down for Grok. Only compare weekly windows.
+function usageGauges(codex, nowSec, grok) {
+  return [codex, grok].map(function(limits, index) {
+    var spec = { key: index ? "grok" : "codex", label: index ? "Grok" : "ChatGPT", span: 604800, match: /^weekly/i }
     var limit = null
     for (var j = 0; j < (limits || []).length; j++)
       if (spec.match.test(String(limits[j].label || ""))) { limit = limits[j]; break }
-    if (!limit) return { key: spec.key, label: spec.label, known: false }
+    if (!limit || limit.percent == null || !isFinite(Number(limit.percent)) || (isoEpoch(limit.resetsAt) > 0 && isoEpoch(limit.resetsAt) <= nowSec)) return { key: spec.key, label: spec.label, known: false }
     var used = Math.max(0, Number(limit.percent) || 0)
     var f = limit.forecast || {}
     var forecast = Math.max(used, Number(f.mid) || used)
@@ -625,7 +618,7 @@ function usageGauges(limits, nowSec) {
     var cap = isoEpoch(f.capAt)
     var full = used >= 1 || forecast >= 1 || (cap > 0 && (reset === 0 || cap < reset))
     return {
-      key: spec.key, label: spec.label, known: true, used: used, forecast: forecast, reset: reset, cap: cap,
+      key: spec.key, label: spec.label, known: true, projected: f.mid != null, used: used, forecast: forecast, reset: reset, cap: cap,
       elapsed: reset > 0 ? clamp(1 - (reset - nowSec) / spec.span, 0, 1) : -1,
       risk: full ? "full" : "ok",
       window: spec.key + "|" + String(limit.resetsAt || "")
@@ -798,35 +791,6 @@ function formatWatts(n) {
   return String(rounded) + "W"
 }
 
-// Short token counts: 7.1B, 216M, 12K.
-function tokenText(n) {
-  var v = Number(n) || 0
-  if (v >= 1e9) return (Math.round(v / 1e8) / 10) + "B"
-  if (v >= 1e6) return Math.round(v / 1e6) + "M"
-  if (v >= 1e3) return Math.round(v / 1e3) + "K"
-  return String(Math.round(v))
-}
-
-function isoDay(date) {
-  var pad = function(v) { return v < 10 ? "0" + v : String(v) }
-  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate())
-}
-
-// One bar per day for the last `span` days, oldest first, today last; days
-// the history lacks count for nothing.
-function historyBars(days, span, nowMs) {
-  var byDate = {}
-  ;(days || []).forEach(function(d) { byDate[String(d.date)] = Number(d.tokens) || 0 })
-  var out = []
-  var today = new Date(nowMs)
-  for (var i = span - 1; i >= 0; i--) {
-    var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i)
-    var iso = isoDay(d)
-    out.push({ date: iso, tokens: byDate[iso] || 0, today: i === 0 })
-  }
-  return out
-}
-
 // The battery's cycle count and health, from three lines of sysfs: cycle
 // count, full capacity, design capacity.
 function parseBatterySysfs(raw) {
@@ -850,9 +814,6 @@ if (typeof module !== "undefined") {
     wattExtent: wattExtent,
     trafficWindow: trafficWindow,
     formatWatts: formatWatts,
-    tokenText: tokenText,
-    isoDay: isoDay,
-    historyBars: historyBars,
     batteryGauge: batteryGauge,
     median: median,
     dischargeRate: dischargeRate,

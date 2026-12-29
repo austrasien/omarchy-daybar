@@ -247,20 +247,21 @@ test("durationText", () => {
   assert.equal(Model.durationText(3900), "1 h 05")
 })
 
-test("usageGauges: week first, then Fable, read from the limits", () => {
+test("usageGauges: ChatGPT below and Grok above, ignoring Fable and 5h", () => {
   const limits = [
     { label: "Fable Weekly", percent: 0.96, resetsAt: "2026-11-11T20:00:00.348484+00:00", forecast: { mid: 1.2, capAt: "2026-11-10T03:10:53.819628+00:00" } },
     { label: "Weekly (7-day)", percent: 0.72, resetsAt: "2026-11-11T20:00:00.348312+00:00", forecast: { mid: 0.9476, capAt: "" } }
   ]
   const reset = Date.parse("2026-11-11T20:00:00.348Z") / 1000
-  const [week, fable] = Model.usageGauges(limits, reset - 2 * 86400)
-  assert.equal(week.key, "weekly")
+  const [week, grok] = Model.usageGauges(limits, reset - 2 * 86400, [{label:"5h window",percent:0.6},{label:"Weekly",percent:0.12}])
+  assert.equal(week.key, "codex")
   assert.equal(week.used, 0.72)
   assert.equal(week.risk, "ok")
   assert.ok(Math.abs(week.elapsed - 5 / 7) < 1e-6)
-  assert.equal(fable.key, "fable")
-  assert.equal(fable.risk, "full")
-  assert.ok(fable.cap > 0)
+  assert.equal(grok.key, "grok")
+  assert.equal(grok.used, 0.12)
+  assert.equal(grok.projected, false)
+  assert.equal(Model.usageGauges([], 0, [{label:"Weekly",percent:0}])[1].known, true)
 })
 
 test("usageGauges: a limit the file lacks is unknown", () => {
@@ -352,31 +353,6 @@ test("formatWatts keeps one decimal only under 10 W", () => {
   assert.strictEqual(Model.formatWatts(12.4), "12W")
   assert.strictEqual(Model.formatWatts(9.14), "9.1W")
   assert.strictEqual(Model.formatWatts(-1), "0W")
-})
-
-test("tokenText shortens token counts", () => {
-  assert.strictEqual(Model.tokenText(7.1e9), "7.1B")
-  assert.strictEqual(Model.tokenText(216e6), "216M")
-  assert.strictEqual(Model.tokenText(12345), "12K")
-  assert.strictEqual(Model.tokenText(999), "999")
-  assert.strictEqual(Model.tokenText(null), "0")
-})
-
-test("isoDay pads the month and the day", () => {
-  assert.strictEqual(Model.isoDay(new Date(2026, 0, 5)), "2026-01-05")
-})
-
-test("historyBars has one bar a day, today last, missing days at zero", () => {
-  const bars = Model.historyBars([{ date: "2026-11-09", tokens: 5 }, { date: "2026-11-07", tokens: 2 }], 3, new Date(2026, 10, 9, 12).getTime())
-  assert.deepStrictEqual(bars, [
-    { date: "2026-11-07", tokens: 2, today: false },
-    { date: "2026-11-08", tokens: 0, today: false },
-    { date: "2026-11-09", tokens: 5, today: true }
-  ])
-})
-
-test("historyBars crosses a month", () => {
-  assert.deepStrictEqual(Model.historyBars([], 2, new Date(2026, 2, 1, 12).getTime()).map(b => b.date), ["2026-02-28", "2026-03-01"])
 })
 
 test("the bar leaves a wall faster than it reaches the next, and flattens there", () => {

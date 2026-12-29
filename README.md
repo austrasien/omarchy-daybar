@@ -37,10 +37,9 @@ the time, this one the space.
 ## Battery and limits
 
 The rail gives 60 % of its height to the desks, 20 % to the battery above them
-and 20 % to Claude's limits below them. Hovering one of them shows its card,
+and 20 % to weekly AI limits below them. Hovering one of them shows its card,
 opening as a target lock and closing the same way before the bar goes home: the
-battery's details, power chart and busiest apps, or both of Claude's limits with
-the last 90 days and tokens by day. A click opens the Power panel or My Agents.
+battery's details, power chart and busiest apps, or the Grok and ChatGPT limits. A click opens the Power panel or My Agents.
 
 The power chart and that click need the austraz.power plugin, which writes
 `~/.local/state/omarchy/power/watt-history.json`; without it, the card has no
@@ -55,13 +54,12 @@ chart.
   until it is plugged in; a click opens the Power panel and puts it away, a right click only puts it away. Plugged in without
   charging, full and green, with the hours it would last if unplugged, from the
   median discharge rate of the last week.
-- **Limits**: the week below, filling from its bottom up, and its Fable share
-  above, filling from its top down. Each shows the share used, solid, then the forecast at the reset, pale, and a line
-  for how much of the window has gone by. Green up to a 70 % forecast, then on
-  to red at 100 %. A gauge turning red blinks. They read what
-  My Agents writes in
-  `~/.local/state/omarchy/agents/usage/claude.json`, and fade when it is older
-  than 15 minutes.
+- **Limits**: Grok fills the top half downwards and ChatGPT fills the bottom
+  half upwards. Each shows weekly usage, elapsed time and its own reset on hover.
+  Both use My Agents data: Grok's may come from another machine it syncs, and
+  ChatGPT has a local Codex session fallback for stale or missing counters. Data
+  older than 15 minutes fades independently. No network requests are made by the
+  rail.
 
 ## Agents
 
