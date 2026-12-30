@@ -1,4 +1,4 @@
-"""Tokens by day for ChatGPT and Grok, summed over the machines My Agents syncs.
+"""Tokens by day for ChatGPT, Claude and Grok, summed over the machines My Agents syncs.
 
 My Agents only keeps the last week, so each day is kept here as it goes by.
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 
 state = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "omarchy"
 store = state / "daybar/ai-days.json"
-providers = ("codex", "grok")
+providers = ("codex", "grok", "claude")
 
 
 def read(path):

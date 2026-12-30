@@ -40,13 +40,34 @@ rotate_log() {
 
 log() {
   mkdir -p "$(dirname "$LOG")"
-  printf '%s %s\n' "$(date '+%H:%M:%S')" "[claude] $*" >>"$LOG" 2>/dev/null || true
+  printf '%s %s\n' "$(date '+%H:%M:%S')" "[${AGENT_LABEL:-agent}] $*" >>"$LOG" 2>/dev/null || true
 }
 
 safe_id() {
   local s=$1
   s=${s//[^A-Za-z0-9._-]/_}
   printf '%s' "${s:-unknown}"
+}
+
+# First matching process up the parent chain. Claude Code stays "claude".
+agent_label() {
+  local pid=${PPID:-0} comm cmd stat
+  while [[ $pid -gt 1 && -r /proc/$pid/stat ]]; do
+    comm=$(<"/proc/$pid/comm" 2>/dev/null) || comm=
+    cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true)
+    if [[ $comm == grok || $comm == grok-* || $cmd == */grok || $cmd == */grok\ * || $cmd == grok\ * ]]; then
+      printf grok
+      return
+    fi
+    if [[ $comm == claude || $cmd == */claude || $cmd == */claude\ * || $cmd == claude\ * ]]; then
+      printf claude
+      return
+    fi
+    stat=$(</proc/$pid/stat)
+    stat=${stat##*) }
+    read -r _ pid _ <<<"$stat"
+  done
+  printf claude
 }
 
 last_is() {
@@ -69,7 +90,7 @@ reorder_session_pids() {
   for ((i=${#chain[@]}-1; i>=0; i--)); do
     comm=$(<"/proc/${chain[i]}/comm" 2>/dev/null) || continue
     cmd=$(tr '\0' ' ' <"/proc/${chain[i]}/cmdline" 2>/dev/null || true)
-    if [[ $comm == claude || $cmd == */claude\ * || $cmd == claude\ * ]]; then
+    if [[ $comm == claude || $comm == grok || $comm == grok-* || $cmd == */claude\ * || $cmd == claude\ * || $cmd == */claude || $cmd == */grok\ * || $cmd == grok\ * || $cmd == */grok ]]; then
       pick=${chain[i]}
       break
     fi
@@ -160,7 +181,8 @@ input=$(cat 2>/dev/null || true)
   (if .tool_name then {tool_name, tool_input} | tojson else "" end)
 ] | join("\u001f")' <<<"$input" 2>/dev/null || printf '\x1f\x1f\x1f\n')
 [[ -n $session ]] || session="pid${PPID:-0}"
-session="claude-$session"
+AGENT_LABEL=$(agent_label)
+session="${AGENT_LABEL}-$session"
 
 ASK_DIR="$STATE_DIR/ask"
 if [[ $event == PreToolUse && -n $call ]]; then

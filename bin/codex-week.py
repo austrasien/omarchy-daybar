@@ -62,4 +62,5 @@ def latest():
     return dict(at=ts, limits=limits, stale=stale)
 
 
-print(json.dumps(latest()))
+from day_projection import project
+print(json.dumps(project(latest(), "codex")))

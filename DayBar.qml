@@ -63,7 +63,7 @@ Item {
   // Fixed, and so is the cards' surface: Hyprland animates a layer's resize,
   // which would show as the bar sweeping in from far away.
   readonly property int stripWidth: 84
-  readonly property int cardsWidth: 360
+  readonly property int cardsWidth: 520
   // Where a card sits beside the open bar, in the cards' surface.
   function cardX(width) { return cardsWidth - backingWidth - width - 7 }
   // The gauges start level with the top of the windows' top border and end
@@ -379,7 +379,7 @@ Item {
   }
   Timer {
     interval: 60000; running: true; repeat: true; triggeredOnStart: true
-    onTriggered: { readCodexWeek.running = true; readGrokWeek.running = true; readAiDays.running = true }
+    onTriggered: { readCodexWeek.running = true; readGrokWeek.running = true; readClaudeWeek.running = true; readAiDays.running = true }
   }
   // Grok, read here or synced from another machine by My Agents.
   property var grokWeek: ({ limits: [], at: 0, stale: true })
@@ -391,6 +391,19 @@ Item {
       waitForEnd: true
       onStreamFinished: {
         try { root.grokWeek = JSON.parse(text) } catch (e) {}
+      }
+    }
+  }
+  // Claude, read here or synced from another machine by My Agents.
+  property var claudeWeek: ({ limits: [], at: 0, stale: true })
+  readonly property bool claudeStale: claudeWeek.stale || nowSec - claudeWeek.at > 900
+  Process {
+    id: readClaudeWeek
+    command: ["python3", root.binPath("grok-week.py"), "claude"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try { root.claudeWeek = JSON.parse(text) } catch (e) {}
       }
     }
   }
@@ -406,7 +419,7 @@ Item {
       }
     }
   }
-  readonly property var gauges: Model.usageGauges(codexWeek.limits, nowSec, grokWeek.limits)
+  readonly property var gauges: Model.usageGauges(codexWeek.limits, nowSec, grokWeek.limits, claudeWeek.limits)
 
   readonly property var weekDays: ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."]
   function clockText(sec) {
@@ -414,7 +427,10 @@ Item {
     var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2)
     return d.toDateString() === now.toDateString() ? hm : weekDays[d.getDay()] + " " + hm
   }
-  function gaugeInk(g) { return g && g.known ? Qt.hsla(Model.gaugeHue(g), 0.75, 0.5, 1) : root.dim }
+  function gaugeInk(g) {
+    return g.key === "grok" ? "#C5A1FF" : g.key === "claude" ? "#FF996B" : "#61C9FF"
+  }
+  function forecastInk(g) { return Qt.hsla(Model.gaugeHue(g), 0.84, 0.61, 1) }
   function gaugeRows(g) {
     if (!g || !g.known) return []
     var rows = []
@@ -428,11 +444,11 @@ Item {
   property int gaugeBlinkIndex: -1
   property real gaugeBlinkLevel: 1
   onGaugesChanged: {
-    if (!codexWeek.limits.length && !grokWeek.limits.length) return
+    if (!codexWeek.limits.length && !grokWeek.limits.length && !claudeWeek.limits.length) return
     var next = null
     for (var i = 0; i < gauges.length; i++) {
       var g = gauges[i]
-      if ((i ? grokStale : codexStale) || !g.known || g.risk !== "full" || gaugesTold[g.window]) continue
+      if ((i === 2 ? claudeStale : i ? grokStale : codexStale) || !g.known || g.risk !== "full" || gaugesTold[g.window]) continue
       if (!next) next = Object.assign({}, gaugesTold)
       next[g.window] = true
       if (gaugesPrimed && animate) { gaugeBlinkIndex = i; gaugeBlink.restart() }
@@ -2217,14 +2233,14 @@ Item {
       // The two weekly gauges grow toward the middle tick.
       Item {
         id: aiZone
-        readonly property real gaugeHeight: (height - root.deskGap) / 2
-        visible: root.codexWeek.limits.length > 0 || root.grokWeek.limits.length > 0
+        readonly property real gaugeHeight: (height - 2 * root.deskGap) / 3
+        visible: root.codexWeek.limits.length > 0 || root.grokWeek.limits.length > 0 || root.claudeWeek.limits.length > 0
         y: strip.height - root.railBottomInset - height
         width: root.stripWidth
         height: root.zoneHeight
 
         Repeater {
-          model: 2
+          model: 3
           delegate: Item {
             id: gauge
             required property int index
@@ -2232,27 +2248,28 @@ Item {
             readonly property color ink: root.gaugeInk(g)
             readonly property real used: g.known ? Math.min(1, g.used) * height : 0
             readonly property real forecast: g.known ? Math.max(0, Math.min(1, g.forecast) - Math.min(1, g.used)) * height : 0
-            readonly property bool fromTop: index === 1
 
-            y: index === 0 ? aiZone.height - height : 0
+            y: index === 0 ? aiZone.height - height : index === 2 ? height + root.deskGap : 0
             width: root.stripWidth
             height: aiZone.gaugeHeight
-            opacity: (fromTop ? root.grokStale : root.codexStale) ? 0.4 : (root.gaugeBlinkIndex === index ? root.gaugeBlinkLevel : 1)
+            opacity: (index === 2 ? root.claudeStale : index === 1 ? root.grokStale : root.codexStale) ? 0.4 : (root.gaugeBlinkIndex === index ? root.gaugeBlinkLevel : 1)
 
-            ZoneTrack {}
+            ZoneTrack {
+              color: gauge.g.projected ? Qt.alpha(root.forecastInk(gauge.g), 0.24) : Qt.alpha(Color.foreground, 0.1)
+            }
             // The forecast, pale, from the share used on.
             Rectangle {
               x: root.stripWidth - root.cellWidth
-              y: gauge.fromTop ? gauge.used : gauge.height - gauge.used - gauge.forecast
-              width: root.cellWidth
+              y: gauge.height - gauge.used - gauge.forecast
+              width: root.cellWidth - 2
               height: gauge.forecast
-              color: Qt.alpha(gauge.ink, 0.35)
+              color: gauge.g.projected ? Qt.alpha(gauge.ink, 0.32) : "transparent"
               WornTape {}
             }
             Rectangle {
               x: root.stripWidth - root.cellWidth
-              y: gauge.fromTop ? 0 : gauge.height - gauge.used
-              width: root.cellWidth
+              y: gauge.height - gauge.used
+              width: root.cellWidth - 2
               height: gauge.used
               color: Qt.alpha(gauge.ink, 0.85)
               WornTape {}
@@ -2262,9 +2279,9 @@ Item {
               visible: gauge.g.known && gauge.g.elapsed >= 0
               x: root.stripWidth - root.cellWidth
               y: Math.max(0, Math.min(gauge.height - height,
-                (gauge.fromTop ? gauge.height * (gauge.g.elapsed || 0) : gauge.height - gauge.height * (gauge.g.elapsed || 0)) - height / 2))
+                (gauge.height - gauge.height * (gauge.g.elapsed || 0)) - height / 2))
               // Keep the fill visible when a new week starts near zero.
-              readonly property real edge: gauge.fromTop ? gauge.used : gauge.height - gauge.used
+              readonly property real edge: gauge.height - gauge.used
               width: root.cellWidth * (Math.abs(y + height / 2 - edge) <= height ? 0.45 : 1)
               ink: Color.foreground
             }
@@ -2280,8 +2297,9 @@ Item {
             zone: "ai"
             hasContent: aiZone.visible
             reticle: false
+            width: 444
             head: "WEEKLY"
-            status: anyFull ? "OVER LIMIT" : (root.codexStale || root.grokStale ? "STALE" : "ON TRACK")
+            status: anyFull ? "OVER LIMIT" : (root.codexStale || root.grokStale || root.claudeStale ? "STALE" : "ON TRACK")
             statusInk: anyFull ? Qt.hsla(0, 0.75, 0.5, 1) : root.hud
             zoneY: aiZone.y
             zoneHeight: aiZone.height
@@ -2290,10 +2308,15 @@ Item {
           }
         }
 
-        // The tick between the two limits.
+        // Separators between the three limits.
         Tick {
           x: root.stripWidth - root.backingWidth
           y: aiZone.gaugeHeight + (root.deskGap - height) / 2
+          width: root.backingWidth
+        }
+        Tick {
+          x: root.stripWidth - root.backingWidth
+          y: 2 * aiZone.gaugeHeight + root.deskGap + (root.deskGap - height) / 2
           width: root.backingWidth
         }
       }

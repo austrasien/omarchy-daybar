@@ -603,10 +603,10 @@ function isoEpoch(iso) {
   return isNaN(t) ? 0 : t / 1000
 }
 
-// Bottom up for ChatGPT, top down for Grok. Only compare weekly windows.
-function usageGauges(codex, nowSec, grok) {
-  return [codex, grok].map(function(limits, index) {
-    var spec = { key: index ? "grok" : "codex", label: index ? "Grok" : "ChatGPT", span: 604800, match: /^weekly/i }
+// Bottom up for ChatGPT, Claude and Grok. Only compare weekly windows.
+function usageGauges(codex, nowSec, grok, claude) {
+  return [codex, grok, claude].map(function(limits, index) {
+    var spec = { key: ["codex","grok","claude"][index], label: ["ChatGPT","Grok","Claude"][index], span: 604800, match: /^weekly/i }
     var limit = null
     for (var j = 0; j < (limits || []).length; j++)
       if (spec.match.test(String(limits[j].label || ""))) { limit = limits[j]; break }
@@ -618,7 +618,7 @@ function usageGauges(codex, nowSec, grok) {
     var cap = isoEpoch(f.capAt)
     var full = used >= 1 || forecast >= 1 || (cap > 0 && (reset === 0 || cap < reset))
     return {
-      key: spec.key, label: spec.label, known: true, projected: f.mid != null, used: used, forecast: forecast, reset: reset, cap: cap,
+      key: spec.key, label: spec.label, known: true, projected: f.mid != null, daily: f.daily, used: used, forecast: forecast, reset: reset, cap: cap,
       elapsed: reset > 0 ? clamp(1 - (reset - nowSec) / spec.span, 0, 1) : -1,
       risk: full ? "full" : "ok",
       window: spec.key + "|" + String(limit.resetsAt || "")
@@ -626,9 +626,9 @@ function usageGauges(codex, nowSec, grok) {
   })
 }
 
-// A gauge's hue: green (1/3) up to a 70 % forecast, then on to red (0) at 100 %.
+// A gauge's hue: green (1/3) up to a 75 % forecast, then on to red (0) at 100 %.
 function gaugeHue(gauge) {
-  var t = gauge.risk === "full" ? 1 : clamp((gauge.forecast - 0.7) / 0.3, 0, 1)
+  var t = gauge.risk === "full" ? 1 : clamp((gauge.forecast - 0.75) / 0.25, 0, 1)
   return (1 - t) / 3
 }
 
@@ -818,7 +818,7 @@ function historyBars(days, span, nowMs) {
     var day = byDate[iso] || {}
     var codex = Number(day.codex) || 0
     var grok = Number(day.grok) || 0
-    out.push({ date: iso, codex: codex, grok: grok, tokens: codex + grok, today: i === 0 })
+    out.push({ date: iso, codex: codex, grok: grok, claude: Number(day.claude) || 0, tokens: codex + grok + (Number(day.claude) || 0), today: i === 0 })
   }
   return out
 }

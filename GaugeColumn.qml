@@ -3,21 +3,38 @@ import qs.Commons
 
 // One limit on the weekly card, in the colour of its gauge.
 Column {
+  id: column
   required property var bar
   property var gauge: ({ known: false })
   property string name: ""
   readonly property color ink: bar.gaugeInk(gauge)
-  width: (272 - 16) / 2
+  width: (parent.width - 32) / 3
   spacing: 4
 
   HudLabel { text: parent.name; color: parent.ink }
-  Text {
-    text: parent.gauge.known ? Math.round(parent.gauge.used * 100) + " %" + (parent.gauge.projected ? " → " + Math.round(parent.gauge.forecast * 100) + " %" : "") : "—"
-    textFormat: Text.PlainText
-    color: parent.ink
-    font.family: Style.fontFamily
-    font.pixelSize: 15
-    font.bold: true
+  Row {
+    spacing: 5
+    Text {
+      text: column.gauge.known ? Math.round(column.gauge.used * 100) + " %" : "—"
+      color: column.ink
+      font.family: Style.fontFamily
+      font.pixelSize: 15
+      font.bold: true
+    }
+    Text {
+      visible: column.gauge.projected === true
+      text: column.gauge.daily === false ? "≈" : "→"
+      color: bar.dim
+      font.pixelSize: 15
+    }
+    Text {
+      visible: column.gauge.projected === true
+      text: visible ? Math.round(column.gauge.forecast * 100) + " %" : ""
+      color: visible ? bar.forecastInk(column.gauge) : bar.dim
+      font.family: Style.fontFamily
+      font.pixelSize: 15
+      font.bold: true
+    }
   }
   HudLabel {
     visible: parent.gauge.known && parent.gauge.reset > 0

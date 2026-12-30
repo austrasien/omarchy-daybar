@@ -265,7 +265,7 @@ test("usageGauges: ChatGPT below and Grok above, ignoring Fable and 5h", () => {
 })
 
 test("usageGauges: a limit the file lacks is unknown", () => {
-  assert.deepEqual(Model.usageGauges([], 0).map((g) => g.known), [false, false])
+  assert.deepEqual(Model.usageGauges([], 0).map((g) => g.known), [false, false, false])
 })
 
 test("usageGauges: forecast never below what is used", () => {
@@ -274,7 +274,10 @@ test("usageGauges: forecast never below what is used", () => {
   assert.equal(week.elapsed, -1)
 })
 
-test("gaugeHue: green up to a 70 % forecast, red at 100 % or when full", () => {
+test("gaugeHue: green up to a 75 % forecast, red at 100 % or when full", () => {
+  assert.equal(Model.gaugeHue({ forecast: 0.75 }), 1/3)
+  assert.equal(Model.gaugeHue({ forecast: 0.875 }), 1/6)
+  assert.equal(Model.gaugeHue({ forecast: 1 }), 0)
   assert.equal(Model.gaugeHue({ forecast: 0.6, risk: "ok" }), 1 / 3)
   assert.equal(Model.gaugeHue({ forecast: 0.99, risk: "full" }), 0)
 })
@@ -370,9 +373,9 @@ test("isoDay pads the month and the day", () => {
 test("historyBars has one bar a day, today last, missing days at zero", () => {
   const bars = Model.historyBars([{ date: "2026-11-09", codex: 5, grok: 1 }, { date: "2026-11-07", codex: 2 }], 3, new Date(2026, 10, 9, 12).getTime())
   assert.deepStrictEqual(bars, [
-    { date: "2026-11-07", codex: 2, grok: 0, tokens: 2, today: false },
-    { date: "2026-11-08", codex: 0, grok: 0, tokens: 0, today: false },
-    { date: "2026-11-09", codex: 5, grok: 1, tokens: 6, today: true }
+    { date: "2026-11-07", codex: 2, grok: 0, claude: 0, tokens: 2, today: false },
+    { date: "2026-11-08", codex: 0, grok: 0, claude: 0, tokens: 0, today: false },
+    { date: "2026-11-09", codex: 5, grok: 1, claude: 0, tokens: 6, today: true }
   ])
 })
 

@@ -39,7 +39,7 @@ the time, this one the space.
 The rail gives 60 % of its height to the desks, 20 % to the battery above them
 and 20 % to weekly AI limits below them. Hovering one of them shows its card,
 opening as a target lock and closing the same way before the bar goes home: the
-battery's details, power chart and busiest apps, or the Grok and ChatGPT limits with
+battery's details, power chart and busiest apps, or the Grok, Claude and ChatGPT limits with
 their last 90 days and tokens by day. A click opens the Power panel or My Agents.
 
 The power chart and that click need the austraz.power plugin, which writes
@@ -55,13 +55,16 @@ chart.
   until it is plugged in; a click opens the Power panel and puts it away, a right click only puts it away. Plugged in without
   charging, full and green, with the hours it would last if unplugged, from the
   median discharge rate of the last week.
-- **Limits**: Grok fills the top half downwards and ChatGPT fills the bottom
-  half upwards. Each shows weekly usage, elapsed time and its own reset on hover.
-  Both use My Agents data: Grok's may come from another machine it syncs, and
-  ChatGPT has a local Codex session fallback for stale or missing counters. Data
-  older than 15 minutes fades independently. No network requests are made by the
-  rail. My Agents only keeps a week of tokens by day; the rail keeps them in
-  `~/.local/state/omarchy/daybar/ai-days.json`.
+- **Limits** show weekly usage for Grok (purple), Claude (orange) and ChatGPT
+  (blue). All three bars fill upwards. The lighter fill projects usage at reset
+  from today's pace, starting at local midnight or the latest reset. Until
+  enough samples exist, ≈ marks a projection based on the weekly pace.
+  The track and projected percentage stay green through 75%, turn yellow at
+  87.5% and reach red at 100%. Hover for reset times and token history.
+  My Agents supplies counters, including synced Grok and Claude data.
+  ChatGPT also reads local Codex sessions when needed. Counters older than
+  15 minutes fade. The rail keeps daily totals and projection baselines in
+  `~/.local/state/omarchy/daybar/` and makes no network requests.
 
 ## Agents
 

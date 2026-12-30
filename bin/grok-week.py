@@ -1,5 +1,6 @@
 """Return the newest Grok weekly counter, from this machine or a synced one."""
-import json
+import json, sys
+provider = "claude" if sys.argv[1:] == ["claude"] else "grok"
 import os
 from datetime import datetime
 from pathlib import Path
@@ -14,15 +15,15 @@ def weekly(record):
 
 def latest():
     best = dict(at=0, limits=[], stale=True)
-    for path in [state / "usage/grok.json", *(state / "sync").glob("*.json")]:
+    for path in [state / f"usage/{provider}.json", *(state / "sync").glob("*.json")]:
         try:
             data = json.loads(path.read_text())
             if path.parent.name == "sync":
-                record = data["providers"]["grok"]
+                record = data["providers"][provider]
                 at = datetime.fromisoformat(data["updatedAt"].replace("Z", "+00:00")).timestamp()
             else:
                 record = data
-                at = float(data.get("limitsFetchedAt") or 0) / 1000
+                at = datetime.fromisoformat(data["updatedAt"].replace("Z", "+00:00")).timestamp() if provider == "claude" else float(data.get("limitsFetchedAt") or 0) / 1000
             limits = weekly(record)
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             continue
@@ -31,4 +32,5 @@ def latest():
     return best
 
 
-print(json.dumps(latest()))
+from day_projection import project
+print(json.dumps(project(latest(), provider)))

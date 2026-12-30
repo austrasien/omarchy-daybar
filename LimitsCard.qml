@@ -7,14 +7,17 @@ import "Model.js" as Model
 Column {
   id: limitsCard
   required property var bar
-  readonly property color codexInk: bar.hud
-  readonly property color grokInk: Color.foreground
+  readonly property color codexInk: bar.gaugeInk({key:"codex"})
+  readonly property color claudeInk: bar.gaugeInk({key:"claude"})
+  readonly property color grokInk: bar.gaugeInk({key:"grok"})
   width: parent.width
   spacing: 6
 
   Row {
+    width: parent.width
     spacing: 16
     GaugeColumn { bar: limitsCard.bar; name: "GROK"; gauge: bar.gauges[1] || ({ known: false }) }
+    GaugeColumn { bar: limitsCard.bar; name: "CLAUDE"; gauge: bar.gauges[2] || ({ known: false }) }
     GaugeColumn { bar: limitsCard.bar; name: "CHATGPT"; gauge: bar.gauges[0] || ({ known: false }) }
   }
 
@@ -49,6 +52,11 @@ Column {
             width: parent.width
             height: dayBar.modelData.tokens > 0 ? Math.max(2, parent.height * dayBar.modelData.tokens / graphs.peak) : 1
             color: dayBar.modelData.tokens > 0 ? limitsCard.codexInk : Qt.alpha(Color.foreground, 0.1)
+            Rectangle {
+              width: parent.width
+              height: dayBar.grokHeight + dayBar.height * dayBar.modelData.claude / graphs.peak
+              color: limitsCard.claudeInk
+            }
             Rectangle {
               width: parent.width
               height: dayBar.grokHeight
@@ -87,6 +95,11 @@ Column {
               color: limitsCard.codexInk
             }
             Rectangle {
+              width: Math.max(0, dayRow.width - 100) * dayRow.modelData.claude / graphs.weekPeak
+              height: parent.height
+              color: limitsCard.claudeInk
+            }
+            Rectangle {
               width: dayRow.modelData.grok > 0 ? Math.max(1, (dayRow.width - 100) * dayRow.modelData.grok / graphs.weekPeak) : 0
               height: parent.height
               color: limitsCard.grokInk
@@ -105,12 +118,12 @@ Column {
     Row {
       spacing: 14
       Repeater {
-        model: [{ name: "CHATGPT", ink: limitsCard.codexInk }, { name: "GROK", ink: limitsCard.grokInk }]
+        model: [{ name: "CHATGPT", ink: limitsCard.codexInk }, { name: "CLAUDE", ink: limitsCard.claudeInk }, { name: "GROK", ink: limitsCard.grokInk }]
         delegate: Row {
           required property var modelData
           spacing: 5
           Rectangle { width: 6; height: 6; anchors.verticalCenter: parent.verticalCenter; color: parent.modelData.ink }
-          HudLabel { text: parent.modelData.name; color: limitsCard.bar.dim; font.bold: false }
+          HudLabel { text: parent.modelData.name; color: parent.modelData.ink; font.bold: false }
         }
       }
     }
