@@ -2,8 +2,7 @@ import QtQuick
 import qs.Commons
 import "Model.js" as Model
 
-// Weekly limits, in the rail's order, then the tokens of both, stacked:
-// ChatGPT from the bottom, Grok on top of it.
+// Weekly limits in legend order, followed by daily token consumption.
 Column {
   id: limitsCard
   required property var bar
@@ -16,9 +15,9 @@ Column {
   Row {
     width: parent.width
     spacing: 16
-    GaugeColumn { bar: limitsCard.bar; name: "GROK"; gauge: bar.gauges[1] || ({ known: false }) }
-    GaugeColumn { bar: limitsCard.bar; name: "CLAUDE"; gauge: bar.gauges[2] || ({ known: false }) }
     GaugeColumn { bar: limitsCard.bar; name: "CHATGPT"; gauge: bar.gauges[0] || ({ known: false }) }
+    GaugeColumn { bar: limitsCard.bar; name: "CLAUDE"; gauge: bar.gauges[2] || ({ known: false }) }
+    GaugeColumn { bar: limitsCard.bar; name: "GROK"; gauge: bar.gauges[1] || ({ known: false }) }
   }
 
   Column {

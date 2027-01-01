@@ -39,7 +39,7 @@ the time, this one the space.
 The rail gives 60 % of its height to the desks, 20 % to the battery above them
 and 20 % to weekly AI limits below them. Hovering one of them shows its card,
 opening as a target lock and closing the same way before the bar goes home: the
-battery's details, power chart and busiest apps, or the Grok, Claude and ChatGPT limits with
+battery's details, power chart and busiest apps, or the ChatGPT, Claude and Grok limits with
 their last 90 days and tokens by day. A click opens the Power panel or My Agents.
 
 The power chart and that click need the austraz.power plugin, which writes
